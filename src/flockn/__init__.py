@@ -1,1 +1,1 @@
-"""FlockN: procedural birds, based on BlockN by Jordan Newman."""
+"""FlockN: procedural animals, based on BlockN by Jordan Newman."""

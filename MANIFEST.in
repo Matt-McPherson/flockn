@@ -1,6 +1,8 @@
 include NOTICE LICENSE
 include docs/*.jpg docs/parrot.gif docs/first-flame.mp4
 include examples/preview.py examples/compare.py
+recursive-include examples *.jpg *.md *.gd project.godot
+include src/flockn/animals/LICENSE
 include .agents/skills/using-flockn/SKILL.md
 recursive-include tests *.py *.gd *.godot *.cjs
 prune tests/godot/.godot

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flockn"
-version = "0.1.0"
-description = "Procedural bird models and animation, based on BlockN by Jordan Newman"
+version = "0.2.0"
+description = "Procedural animal models and animation, based on BlockN by Jordan Newman"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -25,9 +25,11 @@ flockn = "flockn.cli:main"
 
 [project.optional-dependencies]
 test = ["networkx>=3.4,<4"]
+dragons = ["xatlas==0.0.11"]
 
 [tool.setuptools.package-data]
 flockn = ["cast.cjs"]
+"flockn.animals" = ["LICENSE"]
 
 [tool.ruff]
 line-length = 100

@@ -1,13 +1,17 @@
-"""Build portable, self-contained glTF birds without a project checkout."""
+"""Build portable, self-contained glTF animals without a project checkout."""
 
 import argparse
 import json
 import shutil
 from importlib.metadata import version
+from importlib.util import find_spec
 from pathlib import Path
+
+from .animals import STUDIES
 
 COLORS = ("scarlet", "green", "teal", "gold")
 SHOREBIRDS = ("gull", "pelican")
+ALIASES = {"wolf": "gray-wolf", "dog": "chinese-crested", "horse": "bay-horse"}
 
 
 def build_parrot(color, detail, atlas, maps):
@@ -30,16 +34,18 @@ def build_parrot(color, detail, atlas, maps):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="flockn",
-        description="Generate bird GLBs. Based on BlockN by Jordan Newman.",
-        epilog="Game meshes need Node.js. Master and shorebird builds only need Python.",
+        description="Generate animal GLBs. Based on BlockN by Jordan Newman.",
+        epilog="'all' builds birds only. Game parrots need Node.js 22; game dragons also need xatlas. Use a new folder per study.",
     )
     parser.add_argument("--version", action="version", version=f"FlockN {version('flockn')}")
-    parser.add_argument("bird", choices=("parrot", *SHOREBIRDS, "all"))
+    parser.add_argument("species", choices=("parrot", *SHOREBIRDS, "all", *STUDIES, *ALIASES))
     parser.add_argument(
         "--color", choices=(*COLORS, "all"), help="Default: scarlet, or all for 'all'."
     )
     parser.add_argument(
-        "--detail", choices=("game", "master", "both"), help="Parrots only. Default: game."
+        "--detail",
+        choices=("game", "master", "both"),
+        help="Parrots (default game) and dragons (default master).",
     )
     parser.add_argument(
         "--atlas", type=int, choices=(512, 1024), help="Baked map size. Default: 512."
@@ -48,17 +54,27 @@ def main(argv=None):
     parser.add_argument("-o", "--out", type=Path, default=Path("out"), help="Output directory.")
     parser.add_argument("--force", action="store_true", help="Replace existing output files.")
     args = parser.parse_args(argv)
-    parrot = args.bird not in SHOREBIRDS
+    args.species = ALIASES.get(args.species, args.species)
+    parrot = args.species in ("parrot", "all")
+    study = STUDIES.get(args.species)
+    dragon = study is not None and study.family == "skinned-flight"
     detail = args.detail or "game"
-    if not parrot and (args.color or args.detail or args.maps or args.atlas):
-        parser.error("Only the parrot has color, detail and baking options.")
+    if not parrot and (args.color or args.maps or args.atlas):
+        parser.error("Only the parrot has color, atlas and map options.")
+    if not parrot and not dragon and args.detail:
+        parser.error("Only parrots and dragons take --detail.")
+    if dragon and args.detail in ("game", "both"):
+        if find_spec("xatlas") is None or not shutil.which("node"):
+            parser.error(
+                'Dragon baking needs Node.js 22 and xatlas. Install ".[dragons]" or use --detail master.'
+            )
     if detail == "master" and (args.maps or args.atlas):
         parser.error("Use --detail game or both for texture baking.")
     if parrot and detail != "master" and not shutil.which("node"):
         parser.error("Install Node.js 22 for baking or use --detail master.")
     if args.out.exists() and not args.out.is_dir():
         parser.error(f"Not a directory: {args.out}")
-    color = args.color or ("all" if args.bird == "all" else "scarlet")
+    color = args.color or ("all" if args.species == "all" else "scarlet")
     colors = COLORS if color == "all" else (color,)
 
     # Generate in memory, then check every destination before writing the batch.
@@ -66,10 +82,12 @@ def main(argv=None):
     if parrot:
         for skin in colors:
             outputs.update(build_parrot(skin, detail, args.atlas or 512, args.maps))
-    if args.bird != "parrot":
+    if study:
+        outputs.update(study.generate(args.detail))
+    if args.species in (*SHOREBIRDS, "all"):
         from .puppet import assemble
 
-        for species in SHOREBIRDS if args.bird == "all" else (args.bird,):
+        for species in SHOREBIRDS if args.species == "all" else (args.species,):
             outputs[f"{species}.glb"] = assemble(species)
     args.out.mkdir(parents=True, exist_ok=True)
     for name in outputs:

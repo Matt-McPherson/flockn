@@ -1,6 +1,6 @@
 ---
 name: using-flockn
-description: Builds and checks procedural bird GLBs with FlockN. Use for animated parrot exports, master versus game mesh comparisons, texture baking, pivoted shorebirds, or extending FlockN with a new creature profile.
+description: Build and check procedural animal GLBs with FlockN. Use for birds, wolves, dogs, horses, spiders, gorillas, Tideglass, dragons, master versus game mesh comparisons, texture baking or a new creature profile.
 ---
 
 # Using FlockN
@@ -18,8 +18,16 @@ Use a new output directory for each run. Replace the sample paths below if they 
 | Matching pair with separate map files | `python -m flockn parrot --color green --detail both --maps -o out/pair` |
 | Four pairs and both shorebirds | `python -m flockn all --detail both --maps -o out/set` |
 | Pivoted shorebird | `python -m flockn gull -o out/coast` or `python -m flockn pelican -o out/coast` |
+| Wolf, dog or horse pair | `python -m flockn wolf -o out/flint` (or `dog`, `horse` separately) |
+| Jumping spider pair | `python -m flockn spider -o out/coppercap` |
+| Knuckle-walker pair | `python -m flockn silverback -o out/basalt` or `python -m flockn thunderback -o out/cairn` |
+| Swimming pair | `python -m flockn tideglass -o out/tide` or `python -m flockn tideglass-compact -o out/compact` |
+| Dragon master | `python -m flockn emberling -o out/young` or `python -m flockn basalt-drake -o out/adult` |
+| Dragon pair | Install `python -m pip install ".[dragons]"` and Node.js 22, then `python -m flockn emberling --detail both -o out/flight` |
 
-Choose `green`, `scarlet` (default parrot), `teal`, `gold` or `all`. Use `--atlas 1024` instead of the default 512 only for a requested larger bake. Never supply map options to a master-only export. Report a missing Node.js installation rather than substituting a master for the requested game mesh.
+`all` covers birds only. For parrots choose `green`, `scarlet` (default), `teal`, `gold` or `all`. Use `--atlas 1024` instead of the default 512 only for a requested larger parrot bake. Never supply map options to a master-only export. Report missing dependencies rather than substituting a master for the requested game mesh.
+
+Animal experiments other than dragons always write both levels. Use a separate directory per command: `clips.json` belongs to one animal. For the wolf, dog, horse, spider, knuckle-walkers, Tideglass or a dragon pair, run `python tests/studies.py --check wolf out/flint` with the matching target and folder. Compare the joint list, inverse binds, evaluated animation keys and triangle counts. Look up travel speeds in `clips.json` (metres/second) and the experiment table in the README; the moving actor is external. For dragons compare `<Name>.glb` to `<Name>Game.glb`. The profiled game meshes are not a general-purpose reducer.
 
 ## Check the actual export
 

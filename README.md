@@ -2,17 +2,17 @@
 
 **Based on [BlockN](https://github.com/newjordan/BlockN) by [Jordan Newman](https://github.com/newjordan).**
 
-FlockN is a Python tool for building animated birds from code. Make a detailed
-parrot for close-ups and a **3,000-triangle version for gameplay** in one command.
-Both use the same 60-joint skeleton and five animations, so you can switch
-models without redoing the motion.
+FlockN builds animated animals from Python. Pick a species and export a GLB
+with the geometry, textures, skeleton and motion inside. Try a wolf howling,
+a jumping spider taking off, or the parrot below: **61,164 triangles for a
+close-up, 3,000 for gameplay**, with the same 60 joints and five animations.
 
 ![The full-detail parrot and its game mesh unfold their wings, fly and land side by side](docs/parrot.gif)
 
 *CPU preview of two exported GLBs. Left: 61,164 triangles. Right: 3,000.
 The wingbeats are slowed down so you can compare the feathers.*
 
-[Quick start](#quick-start) · [Agent prompt](#agent-prompt) · [Diffusion examples](#diffusion-examples) · [Dragon studies](#dragon-studies) · [First Flame](#first-flame)
+[Quick start](#quick-start) · [Animal experiments](#animal-experiments) · [Birds](#birds) · [Agent prompt](#agent-prompt) · [Diffusion examples](#diffusion-examples) · [Dragon studies](#dragon-studies) · [First Flame](#first-flame)
 
 ## Quick start
 
@@ -41,7 +41,58 @@ in place of `flockn` if the command isn't on your `PATH`. Generation runs
 offline after installation. Choose a fresh `-o` directory for each run;
 `--force` replaces existing outputs.
 
-## What ships in 0.1.0
+## Animal experiments
+
+![Godot captures of Flint, Pip, Coppercap, a bay horse, Basalt, Cairn and the two Tideglass rigs](docs/animal-studies.jpg)
+
+*Full-detail models in Godot, framed individually. These are renders of the
+procedural meshes, not concept art. The animals are not shown to scale.*
+
+These eight studies need **Python only** after installation. Each command
+builds both levels with the same skeleton and animations. The two surfaces
+are generated at different resolutions, not decimated from an imported mesh.
+Give each study its own directory so the animation reports stay together.
+
+```sh
+flockn wolf -o out/flint
+flockn dog -o out/pip
+flockn spider -o out/coppercap
+```
+
+Open `out/coppercap/CoppercapGame.glb` and play `Leap`. Try the same clip on
+`CoppercapMaster.glb` to see what changes in the brow hairs and leg tufts.
+To check both exports from the checkout, run
+`python tests/studies.py --check spider out/coppercap`.
+
+| Base and generator | CLI target | Master → game triangles | Joints | In-place clips |
+| --- | --- | ---: | ---: | --- |
+| [Flint · gray wolf](examples/gray_wolf) | `wolf` or `gray-wolf` | 286,444 → 52,566 | 47 | Idle, Listen, Howl, Walk, Trot |
+| [Pip · Chinese Crested](examples/chinese_crested) | `dog` or `chinese-crested` | 248,026 → 42,628 | 44 | Idle, Listen, PlayBow, Walk, Trot |
+| [Coppercap · jumping spider](src/flockn/animals/coppercap) | `spider` | 128,099 → 32,489 | 35 | Watch, Scuttle, Leap |
+| [Bay warmblood](examples/bay_horse) | `horse` or `bay-horse` | 239,446 → 41,956 | 56 | Idle, Walk, Trot, Canter, Gallop |
+| [Basalt · gorilla](src/flockn/animals/silverback) | `silverback` | 335,275 → 53,215 | 21 | Survey, Stride, Roar |
+| [Cairn · giant gorilla](src/flockn/animals/thunderback) | `thunderback` | 618,531 → 78,703 | 21 | Survey, Stride, Roar |
+| [Tideglass · compact rig](src/flockn/animals/tideglass) | `tideglass-compact` | 112,752 → 29,152 | 176 | Hover, Swim, Signal |
+| [Tideglass · extended rig](src/flockn/animals/tideglass) | `tideglass` | 133,360 → 27,608 | 190 | Hover, Swim, Signal |
+
+**Using the rigs.** Units are metres, +Y is up and −Z is forward. For a
+planted stride move the actor forward at `clips.json` → `speed` for the
+active clip, scaled by playback rate. Coppercap scuttles at 0.05 m/s;
+Basalt and Cairn stride at 0.356 and 3.12 m/s. The spider's leap is vertical.
+Supply the swimming path yourself. The two Tideglass designs share their
+mantle, but not the same arm and face joints. The one with fewer game
+triangles actually needs more bones.
+
+**Building another animal?** Start with a [motion family](src/flockn/animals/__init__.py).
+Pip's bare skin made shoulder folds easy to spot. Flint reuses the sliding
+upper-arm controls and adds thigh controls under the fur. Coppercap uses
+eight four-joint chains; the knuckle-walkers plant the wrists as well as
+the feet. [The shared exporter](src/flockn/animals/pair.py) shows how to
+assemble a pair, replay the placements and bind the same motion to both.
+These are experiments: inspect foot motion, fur and joint budgets at your
+actual camera distance before putting many animals in a scene.
+
+## Birds
 
 ![CPU renders of the four exported green, scarlet, teal and gold game parrots](docs/parrots.jpg)
 
@@ -62,7 +113,7 @@ flockn parrot --color teal --atlas 1024 --maps -o out/teal
 flockn gull -o out/coast
 flockn pelican -o out/coast
 
-# Four animated pairs plus two shorebirds. Recreate the lineup above.
+# 'all' keeps its original meaning: four parrot pairs plus two shorebirds.
 flockn all --detail both --maps -o out/set
 python examples/preview.py out/set out/lineup.jpg
 ```
@@ -72,8 +123,8 @@ Use `--color green`, `scarlet`, `teal`, `gold` or `all`. Choose `--detail game`,
 the embedded textures plus the per-part report, not extra files your engine
 has to load. Run `flockn --help` for all options.
 
-**Inspecting a bird in Python:** Use `flockn.gltf_io.Model(path, load_textures=False)`
-for geometry or animation checks on a parrot. `Model(path)` shares read-only
+**Inspecting a skinned GLB in Python:** Use `flockn.gltf_io.Model(path, load_textures=False)`
+for geometry or animation checks. `Model(path)` shares read-only
 maps across primitives. The reader checks a 512 MiB per-process budget for
 live decoded float maps before decoding a batch. Accessing `model.images`
 also requests linear RGB versions of normal maps for re-encoding. Release
@@ -165,10 +216,24 @@ it cannot automatically retopologize an arbitrary imported model.
 
 ## Dragon studies
 
-These two experiments use custom anatomy and reconstruction profiles to show
-how the approach extends beyond feathers. **The dragon models, generators and
-film project are not included in the bird CLI.** The comparison images and
-finished short film are included here.
+Both [Emberling](src/flockn/dragon) and the [Basalt Drake](src/flockn/animals/basalt_drake)
+now build from code. By default each command writes a full-detail dragon
+with Python alone. For the game meshes, install the optional UV packer
+and use Node.js 22 for texture projection. No film assets are required.
+
+```sh
+flockn emberling -o out/young
+flockn basalt-drake -o out/adult
+
+python -m pip install ".[dragons]"
+flockn emberling --detail both -o out/young-pair
+flockn basalt-drake --detail both -o out/adult-pair
+```
+
+The pair contains `<Name>.glb` and `<Name>Game.glb`. Use `--detail game` to
+keep only the game GLB. The bake uses a 1,024 px atlas for Emberling and
+2,048 px for the Drake. UV packing may vary between builds. Leave room below
+the root for the downstroke (over 2.13 m for the Drake).
 
 Each strip reads left to right: **diffusion concept → full-detail model in
 Godot → game mesh in Godot**. The two Godot views use matching poses and cameras.
@@ -256,7 +321,13 @@ python -m unittest discover -s tests -v
 flockn all --detail both --maps -o check
 ```
 
-Optional external checks (POSIX shell). The glTF validator checks all ten GLBs.
+To rebuild all ten non-bird experiments and verify all twenty GLBs, use
+`python -m pip install ".[test,dragons]"` and `python tests/studies.py -o studies-out`.
+The script runs one solver at a time and compares joint names, inverse binds,
+weights and every keyed pose. Use a new directory. On a POSIX shell you can
+also pass `studies-out/*/*.glb` to the validator below.
+
+Optional external checks (POSIX shell). The command below checks all ten bird GLBs.
 The Godot 4.8 playback test takes **only the four game parrots** and samples
 948 poses across them.
 

@@ -1,0 +1,5 @@
+config_version=5
+[application]
+config/name="Pip • canine study"
+[threading]
+worker_pool/max_threads=4
