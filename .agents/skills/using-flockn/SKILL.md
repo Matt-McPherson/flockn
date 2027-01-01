@@ -31,8 +31,8 @@ Choose `green`, `scarlet` (default parrot), `teal`, `gold` or `all`. Use `--atla
    from flockn.gltf_io import Model
 
    folder = Path("out/pair")
-   master = Model(folder / "green_master.glb")
-   game = Model(folder / "green.glb")
+   master = Model(folder / "green_master.glb", load_textures=False)
+   game = Model(folder / "green.glb", load_textures=False)
    assert (master.faces, game.faces) == (61164, 3000)
    assert game.doc["asset"]["extras"]["sourceSha256"] == master.sha
    assert master.bones == game.bones and len(game.bones) == 60
@@ -46,6 +46,12 @@ Choose `green`, `scarlet` (default parrot), `teal`, `gold` or `all`. Use `--atla
 2. For `--maps`, check `<color>_albedo.png`, `<color>_normal.png` and `<color>_parts.json`. The game GLB embeds the maps. For a visual comparison, run `python examples/compare.py out/pair/green_master.glb out/pair/green.glb out/pair/review.gif`. Use `python examples/preview.py out/set out/set/lineup.jpg` only with all four game colors. Label these CPU previews, not engine captures.
 3. For shorebirds, inspect the `body`, `head`, `left` and `right` nodes in a glTF viewer. Do not use the skinned parrot reader. Expect pivots, not flight clips. For a changed generator, run `python -m unittest discover -s tests -v`. Follow the README for optional glTF validation and Godot playback; distinguish those checks from the unit tests.
 4. Return the file paths, measured geometry and motion, checks run, and any missing verification. For engine integration, use metres, +Y up, −Z forward. Move the actor externally. Loop `Perch`, `Fly` and `Glide`; play `Launch` and `Land` once.
+
+## Keep texture memory bounded
+
+For topology checks, build `trimesh.Trimesh(q["p"], q["f"])` from each untextured primitive in `game.prims` before splitting. For general GLBs, load with `trimesh.load_scene(path, skip_materials=True)`. Avoid combining and splitting textured scenes: some library versions copy every map into every part.
+
+For appearance checks, use `Model(path)` and share the read-only `tex` and `normal_tex` arrays. Copy only the map being edited. Release unused models and parts between batches. On a texture budget error, reduce the set of live maps rather than retrying the same job. Limit total job memory separately for large or concurrent builds.
 
 ## Extend only when requested
 

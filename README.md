@@ -72,6 +72,14 @@ Use `--color green`, `scarlet`, `teal`, `gold` or `all`. Choose `--detail game`,
 the embedded textures plus the per-part report, not extra files your engine
 has to load. Run `flockn --help` for all options.
 
+**Inspecting a bird in Python:** Use `flockn.gltf_io.Model(path, load_textures=False)`
+for geometry or animation checks on a parrot. `Model(path)` shares read-only
+maps across primitives. The reader checks a 512 MiB per-process budget for
+live decoded float maps before decoding a batch. Accessing `model.images`
+also requests linear RGB versions of normal maps for re-encoding. Release
+unused models and map references before loading more. This is not a limit
+on total RAM, texture baking, or copies made by other tools.
+
 **In your engine:** the birds use metres, +Y up and −Z forward. A perched
 master is about 23 cm wide; in `Glide` it spans 1.02 m. Loop `Perch`, play
 `Launch` once, then loop `Fly`. Blend into `Glide` for a coasting bird. Return

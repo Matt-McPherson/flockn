@@ -49,7 +49,7 @@ class BirdTests(unittest.TestCase):
         results = []
         for color in COLORS:
             with self.subTest(skin=color):
-                master = Model(self.out / f"{color}_master.glb")
+                master = Model(self.out / f"{color}_master.glb", load_textures=False)
                 self.assertEqual(master.faces, 61164)
                 self.assertEqual(sum(len(s.f) for s in split(master).values()), master.faces)
                 result = validate(color, self.out)
@@ -85,4 +85,4 @@ class BirdTests(unittest.TestCase):
 
     def test_game_is_not_a_master(self):
         with self.assertRaisesRegex(ValueError, "master"):
-            split(Model(self.out / "scarlet.glb"))
+            split(Model(self.out / "scarlet.glb", load_textures=False))

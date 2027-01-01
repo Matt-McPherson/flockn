@@ -14,7 +14,7 @@ def tri_normal(p, f):
 
 
 def validate(color, d):
-    full = Model(d / f"{color}_master.glb")
+    full = Model(d / f"{color}_master.glb", load_textures=False)
     mesh = Model(d / f"{color}.glb")
     old = full.clips()
     clips = mesh.clips()
@@ -45,8 +45,11 @@ def validate(color, d):
         b = mesh.view(mesh.doc["images"][i]["bufferView"])
         assert b == (d / f"{color}_{channel}.png").read_bytes()
         sidecar.append(digest(b))
-    assert all(tex.shape == mesh.images[0].shape for tex in mesh.images)
+    assert len(mesh.doc["images"]) == 2
+    albedo, normal = mesh.prims[0]["tex"], mesh.prims[0]["normal_tex"]
+    assert albedo.shape == normal.shape
     for mi, q in enumerate(mesh.prims):
+        assert q["tex"] is albedo and q["normal_tex"] is normal
         for key in ("p", "n", "uv", "w", "t", "j"):
             assert np.isfinite(q[key]).all()
         assert np.min(q["uv"]) >= 0 and np.max(q["uv"]) <= 1
@@ -142,7 +145,7 @@ def validate(color, d):
         "geometry": geometry,
         "albedo": sidecar[0],
         "normal": sidecar[1],
-        "atlasSize": list(mesh.images[0].shape[:2]),
+        "atlasSize": list(albedo.shape[:2]),
         "triangles": mesh.faces,
         "vertices": mesh.vertices,
         "bytes": (d / f"{color}.glb").stat().st_size,

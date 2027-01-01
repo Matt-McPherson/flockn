@@ -9,8 +9,12 @@ import io
 import json
 import struct
 import subprocess
+from contextlib import ExitStack
 from copy import deepcopy
+from functools import cached_property
 from pathlib import Path
+from threading import Lock
+from weakref import WeakValueDictionary
 
 import numpy as np
 from PIL import Image
@@ -38,6 +42,15 @@ def srgb(x):
 def linear(c):
     x = c.astype("f") / 255
     return np.where(x > 0.04045, ((x + 0.055) / 1.055) ** 2.4, x / 12.92)
+
+
+# Resolve each byte through the same float32 conversion as the sampler, without
+# allocating several full-size floating point intermediates for every map.
+_COLOR = linear(np.arange(256))
+_NORMAL = np.arange(256, dtype="f") / 127.5 - 1.0
+_TEXTURE_LIMIT = 512 << 20
+_TEXTURE_LOCK = Lock()
+_LIVE_MAPS = WeakValueDictionary()  # Count maps even if a part outlives its Model.
 
 
 def mix(p, w):
@@ -86,7 +99,9 @@ class Rays:
 
 
 class Model:
-    def __init__(self, path):
+    """Read a FlockN GLB. Use load_textures=False for geometry and rig checks."""
+
+    def __init__(self, path, *, load_textures=True):
         data = path if isinstance(path, bytes) else Path(path).read_bytes()
         self.sha = digest(data)
         magic, version, length, n, typ = struct.unpack_from("<4sIIII", data)
@@ -97,31 +112,25 @@ class Model:
         self.skin = d["skins"][0]
         self.bones = [d["nodes"][k]["name"] for k in self.skin["joints"]]
         self.ib = self.access(self.skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
+        # Different material, texture and image IDs may point at the same bytes.
+        images = d.get("images", []) if load_textures else []
+        self._regions = [self._bounds(im["bufferView"]) for im in images]
+        self._colors = {}
+        self._normals = {}
+
+        def region(ref):
+            if ref is not None and load_textures:
+                return self._regions[d["textures"][ref["index"]]["source"]]
+
+        prims = d["meshes"][0]["primitives"]
+        materials = [d["materials"][p["material"]] for p in prims]
+        pbr = [mat["pbrMetallicRoughness"] for mat in materials]
+        colors = [region(m.get("baseColorTexture")) for m in pbr]
+        normals = [region(mat.get("normalTexture")) for mat in materials]
+        self._read_maps(colors, normals)
         self.prims = []
-        self.images = []
-        for im in d.get("images", []):
-            self.images.append(
-                linear(
-                    np.asarray(Image.open(io.BytesIO(self.view(im["bufferView"]))).convert("RGB"))
-                )
-            )
-        for p in d["meshes"][0]["primitives"]:
+        for p, m, color, normal in zip(prims, pbr, colors, normals):
             a = {k: self.access(i) for k, i in p["attributes"].items()}
-            mat = d["materials"][p["material"]]
-            m = mat["pbrMetallicRoughness"]
-            tex = m.get("baseColorTexture")
-            normal = mat.get("normalTexture")
-            normal_tex = None
-            if normal is not None:
-                im = d["images"][d["textures"][normal["index"]]["source"]]
-                normal_tex = (
-                    np.asarray(
-                        Image.open(io.BytesIO(self.view(im["bufferView"]))).convert("RGB"),
-                        dtype="f",
-                    )
-                    / 127.5
-                    - 1.0
-                )
             self.prims.append(
                 {
                     "p": a["POSITION"].astype(float) * 1000,
@@ -132,21 +141,64 @@ class Model:
                     "w": a["WEIGHTS_0"],
                     "f": self.access(p["indices"]).reshape(-1, 3).astype(int),
                     "t": a.get("TANGENT"),
-                    "normal_tex": normal_tex,
-                    "tex": None
-                    if tex is None
-                    else self.images[d["textures"][tex["index"]]["source"]],
+                    "normal_tex": self._normals.get(normal),
+                    "tex": self._colors.get(color),
                     "rough": m["roughnessFactor"],
                 }
             )
         self.faces = sum(len(q["f"]) for q in self.prims)
         self.vertices = sum(len(q["p"]) for q in self.prims)
 
-    def view(self, k):
+    def _read_maps(self, colors, normals=()):
+        # Check the whole batch from headers before decoding any pixels. Serialize
+        # admission and registration so concurrent readers cannot spend the same bytes.
+        with _TEXTURE_LOCK, ExitStack() as stack:
+            pending = {}
+            for regions, cache, lut in (
+                (colors, self._colors, _COLOR),
+                (normals, self._normals, _NORMAL),
+            ):
+                for key in set(regions) - cache.keys() - {None}:
+                    pending.setdefault(key, []).append((cache, lut))
+            if not pending:
+                return
+            used = sum(a.nbytes for a in _LIVE_MAPS.values())
+            opened = {}
+            for key, roles in pending.items():
+                start, end = key
+                stream = io.BytesIO(self.blob[start:end])
+                im = stack.enter_context(Image.open(stream, formats=("PNG", "JPEG")))
+                used += im.width * im.height * 3 * _COLOR.itemsize * len(roles)
+                if used > _TEXTURE_LIMIT:
+                    raise MemoryError(
+                        f"FlockN decoded textures exceed {_TEXTURE_LIMIT / 2**20:g} MiB. "
+                        "Release unused models or use Model(..., load_textures=False)."
+                    )
+                opened[key] = im
+            for key, im in opened.items():
+                rgb = np.asarray(im.convert("RGB"))
+                im.close()
+                for cache, lut in pending[key]:
+                    data = lut[rgb]
+                    data.flags.writeable = False
+                    cache[key] = data
+                    _LIVE_MAPS[id(data)] = data
+
+    @cached_property
+    def images(self):
+        """All embedded images in linear RGB, for tools that re-encode them."""
+        self._read_maps(self._regions)
+        return [self._colors[key] for key in self._regions]
+
+    def _bounds(self, k):
         v = self.doc["bufferViews"][k]
         assert "byteStride" not in v
         a = v.get("byteOffset", 0)
-        return self.blob[a : a + v["byteLength"]]
+        return a, a + v["byteLength"]
+
+    def view(self, k):
+        start, end = self._bounds(k)
+        return self.blob[start:end]
 
     def access(self, k):
         a = self.doc["accessors"][k]
