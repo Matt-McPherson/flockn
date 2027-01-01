@@ -1,0 +1,10 @@
+config_version=5
+
+[application]
+config/name="FlockN playback test"
+
+[threading]
+worker_pool/max_threads=3
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

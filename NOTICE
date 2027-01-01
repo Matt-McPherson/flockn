@@ -1,0 +1,9 @@
+FlockN is based on BlockN by Jordan Newman.
+https://github.com/newjordan/BlockN
+
+BlockN: Copyright (c) 2026 Jordan Newman. See LICENSE for the complete MIT notice.
+
+FlockN adapts BlockN's procedural geometry approach for birds and adds
+bird-specific models, animation, mesh reconstruction and texture baking.
+FlockN is independently maintained. Its additions are not attributed to
+the original BlockN author.

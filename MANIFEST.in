@@ -1,0 +1,5 @@
+include NOTICE LICENSE
+include docs/parrots.jpg
+include examples/preview.py
+recursive-include tests *.py *.gd *.godot *.cjs
+prune tests/godot/.godot

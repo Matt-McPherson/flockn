@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.ruff_cache/
+.pytest_cache/
+.godot/
+*.gd.uid
+.DS_Store
+node_modules/
+dist/
+build/
+out/
+*.glb
+*.glb.import
+.env
+.env.*
